@@ -2,6 +2,7 @@ package herdr
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -16,9 +17,9 @@ import (
 // hc can't know, and found from transcripts where it reports nothing.
 
 // firstScreenAgents are core-source.ts FIRST_SCREEN_AGENTS: agents that
-// open on a question (Claude's and Codex's "do you trust this folder?")
-// before any turn.
-var firstScreenAgents = map[string]bool{"claude": true, "codex": true}
+// open on a question (Claude's and Codex's "do you trust this folder?",
+// Kiro's "Trust this workspace?") before any turn.
+var firstScreenAgents = map[string]bool{"claude": true, "codex": true, "kiro": true}
 
 // transcriptRecheckMs is TRANSCRIPT_RECHECK_MS: how long a found Codex
 // rollout is trusted before looking for a newer one.
@@ -276,6 +277,12 @@ func (s *CoreStatus) transcriptFile(agent, kind, value, cwd string) string {
 		file = herdrtranscript.FindCodexTranscript(value, s.codexHomes())
 	case herdrtranscript.IsPiAgent(agent):
 		file = herdrtranscript.FindPiTranscript(kind, value, s.Deps.Home)
+	case agent == "kiro":
+		// Its own events, not the chat's copy: they say where each turn starts and ends.
+		sessions := herdrtranscript.KiroSessionsDir(herdrtranscript.KiroHome(os.Getenv("KIRO_HOME"), s.Deps.Home))
+		if dir, ok := herdrtranscript.KiroSessionDir(value, sessions); ok {
+			file = filepath.Join(dir, "messages.jsonl")
+		}
 	}
 	if file != "" {
 		s.transcripts[key] = transcriptAt{file: file, at: s.now()}

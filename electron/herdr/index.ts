@@ -37,6 +37,7 @@ import { isPiAgent, ompSessionAsPi, ompTitle, PiSessionFinder, piReportSeq, piSe
 import { agyHistoryCopy, isAgyHistoryCopy } from './agy-history';
 import { OpencodeTabStarts, opencodeHistoryCopy, opencodeSessionsFor, opencodeTitleMatches } from './opencode-history';
 import { grokHistoryCopy, grokSessionTitle, grokSessionsFor } from './grok-history';
+import { kiroHistoryCopy, kiroSessionFor } from './kiro-history';
 import { AgySessions, agyConversations, agyDataDirs, agyIndexEntry, agySessionTitle, findAgyTranscript } from './agy-session';
 import { listFolders, makeFolder, paneFilePath, withTypedFolder, wslFolderHere, wslGuestFolder } from './files';
 import { HerdrWorkspaceDirs, normalizeWorkspaceDirs, withAddDirs } from './workspace-dirs';
@@ -793,6 +794,7 @@ export class HerdrService {
     private readonly opencodeStarts = new OpencodeTabStarts();
     private readonly opencodeClaims = new Map<string, { cwdKey: string; sessionId: string }>();
     private readonly grokStarts = new OpencodeTabStarts(Date.now(), 15_000, 2_000, 'grok');
+    private readonly kiroStarts = new OpencodeTabStarts(Date.now(), 15_000, 2_000, 'kiro');
     private readonly grokClaims = new Map<string, { cwdKey: string; sessionId: string }>();
     private sessionRepairTriedAt = 0;
     private seenOnlineState = false;
@@ -948,6 +950,15 @@ export class HerdrService {
                         : this.resolveGrokSession(id, grokCwd, grokSince);
                 }
             }
+            // Kiro CLI tells herdr no session: one Herdr Core found by its lock
+            // or --resume-id is kept; else the one its folder was written to
+            // since its Kiro began, when no other Kiro works in that folder.
+            const kiroSince = this.kiroStarts.since(id, pane.agent);
+            const kiroCwd = ((pane as { foreground_cwd?: string | null }).foreground_cwd || (pane as { cwd?: string | null }).cwd) ?? '';
+            const kiro =
+                pane.agent === 'kiro' && !this.remoteAddress(id) && !(pane as unknown as PaneSession).agent_session?.value && this.kiroAloneIn(id, kiroCwd)
+                    ? kiroSessionFor(kiroCwd, kiroSince)
+                    : null;
             // agy's question (its ask_question tool) is in its transcript
             // only; neither herdr knows it (see agyAsks).
             const agyNow = this.agyTurnOf(id, p, agy ?? p.agent_session?.value);
@@ -1014,7 +1025,7 @@ export class HerdrService {
             if (!schedResume) schedResume = this.scheduledResumeOf(id);
             const schedSend = this.schedSends.get(id);
             const permMode = this.panePermissionMode(id, { ...p, sleeping });
-            if (!title && !asks && !runs && !agyIdle && !staleBlocked && !heldSession && !kind && !agy && !omp && !oc && !grok && titleOverride === null && !zz.overlay && active === undefined && !machineId && !health.limit && !health.disc && !schedResume && !schedSend && !permMode)
+            if (!title && !asks && !runs && !agyIdle && !staleBlocked && !heldSession && !kind && !agy && !omp && !oc && !grok && !kiro && titleOverride === null && !zz.overlay && active === undefined && !machineId && !health.limit && !health.disc && !schedResume && !schedSend && !permMode)
                 return undefined;
             return {
                 ...(zz.overlay ?? {}),
@@ -1032,6 +1043,7 @@ export class HerdrService {
                 ...(omp ? { agent_session: omp } : {}),
                 ...(oc ? { agent_session: { agent: 'opencode', kind: 'id', value: oc } } : {}),
                 ...(grok ? { agent_session: { agent: 'grok', kind: 'id', value: grok } } : {}),
+                ...(kiro ? { agent_session: { agent: 'kiro', kind: 'id', value: kiro } } : {}),
                 ...(health.disc
                     ? {
                           sleeping: undefined,
@@ -1227,6 +1239,16 @@ export class HerdrService {
      *    session written since it began when no other pane without one could
      *    have written it.
      */
+    // shortcut: two Kiro panes in one folder get no session (no claims as Grok's); port resolveGrokSession if that is common.
+    private kiroAloneIn(paneId: string, cwd: string): boolean {
+        if (!cwd) return false;
+        const want = samePath(cwd);
+        const snap = (this.hub.rawSnapshot() ?? this.hub.currentSnapshot()) as { panes?: PaneSession[] } | null;
+        return !snap?.panes?.some(
+            p => p.pane_id && p.pane_id !== paneId && p.agent === 'kiro' && !this.remoteAddress(p.pane_id) && samePath(p.foreground_cwd || p.cwd || '') === want
+        );
+    }
+
     private resolveGrokSession(paneId: string, cwd: string, since: number): string | null {
         if (!cwd) return null;
         const wantKey = samePath(cwd);
@@ -4359,6 +4381,7 @@ export class HerdrService {
             const s = this.paneSession(paneId)?.agent_session;
             if (s?.agent === 'opencode' && s.kind === 'id' && s.value) opencodeHistoryCopy(s.value);
             if (s?.agent === 'grok' && s.kind === 'id' && s.value) grokHistoryCopy(s.value);
+            if (s?.agent === 'kiro' && s.kind === 'id' && s.value) kiroHistoryCopy(s.value);
             return;
         }
         const s = this.paneSession(paneId)?.agent_session;
@@ -4428,6 +4451,12 @@ export class HerdrService {
             if (!file) return { error: 'transcript_not_found' };
             return { transcript: new HerdrTranscript(file, this.images, false, 'grok'), sessionId: s.value };
         }
+        if (s.agent === 'kiro') {
+            // Kiro CLI's messages.jsonl of events: a copy in Claude Code's lines.
+            const file = kiroHistoryCopy(s.value);
+            if (!file) return { error: 'transcript_not_found' };
+            return { transcript: new HerdrTranscript(file, this.images, false, 'kiro'), sessionId: s.value };
+        }
         if (s.agent === 'codex') {
             const file = findCodexTranscript(s.value);
             if (!file) return { error: 'transcript_not_found' };
@@ -4467,6 +4496,11 @@ export class HerdrService {
             const file = grokHistoryCopy(session);
             if (!file) return { error: 'transcript_not_found' };
             return { transcript: new HerdrTranscript(file, this.images, false, 'grok'), sessionId: session };
+        }
+        if (agent === 'kiro') {
+            const file = kiroHistoryCopy(session);
+            if (!file) return { error: 'transcript_not_found' };
+            return { transcript: new HerdrTranscript(file, this.images, false, 'kiro'), sessionId: session };
         }
         if (agent === 'codex') {
             const file = findCodexTranscript(session);

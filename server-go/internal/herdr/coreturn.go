@@ -312,7 +312,35 @@ func TranscriptBusy(turn *Turn, writtenAt, now float64) bool {
 }
 
 // TurnReaders is core-status.ts TURN_READERS.
-var TurnReaders = map[string]func([]string) *Turn{"claude": ClaudeTurn, "codex": CodexTurn, "pi": PiTurn, "omp": PiTurn}
+var TurnReaders = map[string]func([]string) *Turn{"claude": ClaudeTurn, "codex": CodexTurn, "pi": PiTurn, "omp": PiTurn, "kiro": KiroTurn}
+
+// KiroTurn is a Kiro CLI turn from its session's messages.jsonl: turn_start
+// and turn_end bracket each turn (a session_start after turn_end is Kiro
+// opened again, idle); a tool approval not yet resolved may wait on the
+// person, which the screen tells.
+func KiroTurn(lines []string) *Turn {
+	resolved := false
+	for i := len(lines) - 1; i >= 0; i-- {
+		j := parseLine(lines[i])
+		if j == nil {
+			continue
+		}
+		switch objOrEmpty(j.Val("payload")).Val("type") {
+		case "turn_end":
+			return &Turn{State: "done"}
+		case "interaction_resolved":
+			resolved = true
+		case "pending_interaction":
+			if !resolved {
+				return &Turn{State: "working", ToolPending: true}
+			}
+			resolved = false
+		case "turn_start", "user", "assistant", "tool_call", "tool_result":
+			return &Turn{State: "working"}
+		}
+	}
+	return nil
+}
 
 // TailLines is core-status.ts tailLines: the last whole lines of a file
 // that aren't blank, from its final bytes (256 KiB for bytes <= 0).

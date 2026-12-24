@@ -82,7 +82,7 @@ type PaneSources struct {
 	Attach  *herdrtranscript.ClaudeAttached
 	Active  *LastActive
 	Agy     *herdrtranscript.AgySessions
-	opencode, grok *herdrtranscript.OpencodeTabStarts
+	opencode, grok, kiro *herdrtranscript.OpencodeTabStarts
 	ocClaimsMu     sync.Mutex
 	ocClaims       map[string]opencodeClaim
 	grokClaimsMu   sync.Mutex
@@ -160,6 +160,7 @@ func NewPaneSources(o PaneSourcesOptions) *PaneSources {
 	born := o.Now()
 	s.opencode = herdrtranscript.NewOpencodeTabStarts(born, 15_000, 2_000, "opencode")
 	s.grok = herdrtranscript.NewOpencodeTabStarts(born, 15_000, 2_000, "grok")
+	s.kiro = herdrtranscript.NewOpencodeTabStarts(born, 15_000, 2_000, "kiro")
 	s.Attach = &herdrtranscript.ClaudeAttached{Home: o.Home, EnvDir: o.Getenv("CLAUDE_CONFIG_DIR")}
 	s.extras = &PaneExtras{
 		Asleep:         o.Sleep,
@@ -201,6 +202,15 @@ func NewPaneSources(o PaneSourcesOptions) *PaneSources {
 		},
 		GrokResolve:       s.resolveGrokSession,
 		RemoteGrokSession: o.RemoteGrokSession,
+		KiroSince: func(id string, agent any) float64 {
+			a, _ := agent.(string)
+			return s.kiro.Since(id, a, o.Now())
+		},
+		KiroSession: func(cwd string, since float64) string {
+			dir := herdrtranscript.KiroSessionsDir(herdrtranscript.KiroHome(o.Getenv("KIRO_HOME"), o.Home))
+			id, _ := herdrtranscript.KiroSessionFor(cwd, since, dir, o.Now())
+			return id
+		},
 		SharedFolderAgent: s.hasSharedFolderAgent,
 		TurnTitle:       s.Turns.Get,
 		SessionTitle:    s.Readers.SessionTitle,

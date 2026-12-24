@@ -46,6 +46,7 @@ import {
 } from './pi-session';
 import { piExtLabel, pruneDeadPiSessions, readPiPidSession, type PiPidSession } from './pi-live';
 import { TURN_READERS, agyDialogAsks, limitMenuOpen, pickerOpen, tailLines, waitsOnPerson, type Turn } from './core-status';
+import { kiroHome, kiroMessagesFile, kiroResumeId, kiroSessionLockedBy, kiroSessionsDir } from './kiro-history';
 import {
     SUBMIT_SETTLE_MS,
     TYPED_SLASH_GAP_MS,
@@ -136,7 +137,8 @@ const RAW_KEYS: Record<string, string> = {
 };
 const TYPED_RECENTLY_MS = 4_000;
 /** Agents that open on a question (Claude's and Codex's "do you trust this folder?") before any turn. */
-const FIRST_SCREEN_AGENTS = new Set(['claude', 'codex']);
+// Kiro asks "Trust this workspace?" before its first turn too.
+const FIRST_SCREEN_AGENTS = new Set(['claude', 'codex', 'kiro']);
 
 function statFile(file: string): { mtime: number; size: number } | null {
     try {
@@ -855,12 +857,35 @@ export class HerdrCoreSource {
             const id = went && went.from === named ? went.id : named;
             return id ? { agent: 'claude', kind: 'id', value: id } : null;
         }
+        if (agent === 'kiro' && !machine) {
+            const id = this.kiroSessionOf(t);
+            if (id) return { agent: 'kiro', kind: 'id', value: id };
+        }
         const label = t.labels?.[SESSION_LABEL];
         const m = label?.match(/^([a-z-]+):(id|path):(.+)$/);
         if (!m || m[1] !== agent) return null;
         // An omp (oh-my-pi) session is a pi session file: the chat reads it
         // as pi's, and phones that open pi's chats open it without an update.
         return { agent: m[1] === 'omp' ? 'pi' : m[1], kind: m[2], value: m[3] };
+    }
+
+    /**
+     * The session a Kiro CLI in t runs, null when unsure: the one whose lock
+     * names a process below it (kiro-cli → its runtime → the agent server),
+     * else the one its command line resumes. The lock comes first: `/chat new`
+     * and `/chat load` move a resumed Kiro to another session, and its lock with it.
+     */
+    private kiroSessionOf(t: CoreTerminal): string | null {
+        const root = t.foreground?.pid ?? t.pid ?? 0;
+        const cwd = t.foreground?.cwd || t.cwd || '';
+        if (root && cwd) {
+            const sessions = kiroSessionsDir(kiroHome(process.env, this.home));
+            const id = kiroSessionLockedBy(cwd, pid => (this.depthUnder(pid, [root]) ?? Infinity) <= 4, sessions);
+            if (id) return id;
+            // The server may have started after the last process list: ask again (at most every few seconds).
+            void this.refreshProcesses();
+        }
+        return kiroResumeId(t.foreground?.argv);
     }
 
     private piPidOf(t: CoreTerminal, agent: string | null): number | null {
@@ -1894,7 +1919,9 @@ export class HerdrCoreSource {
                   ? findCodexTranscript(session.value, this.home)
                   : isPiAgent(agent)
                     ? findPiTranscript(session.kind, session.value, this.home)
-                    : null;
+                    : agent === 'kiro'
+                      ? kiroMessagesFile(session.value, kiroSessionsDir(kiroHome(process.env, this.home)))
+                      : null;
         if (file) this.transcripts.set(key, { file, at: Date.now() });
         else if (known && fs.existsSync(known.file)) return known.file;
         return file;

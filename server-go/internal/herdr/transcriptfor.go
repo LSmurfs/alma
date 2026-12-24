@@ -31,7 +31,7 @@ func (t PaneTranscript) Reader(images *herdrtranscript.ImageStore) *herdrtranscr
 		return nil
 	}
 	switch t.Format {
-	case herdrtranscript.Claude, herdrtranscript.Pi, herdrtranscript.Codex, herdrtranscript.Agy, "opencode", "grok":
+	case herdrtranscript.Claude, herdrtranscript.Pi, herdrtranscript.Codex, herdrtranscript.Agy, "opencode", "grok", herdrtranscript.Kiro:
 		return &herdrtranscript.Transcript{Path: t.Path, Format: t.Format, Images: images}
 	}
 	return nil
@@ -131,6 +131,11 @@ func (t *PaneTranscripts) grokCopy(id string) (string, bool) {
 	return herdrtranscript.GrokHistoryCopy(id, sessions, herdrtranscript.GrokCopiesDir())
 }
 
+func (t *PaneTranscripts) kiroCopy(id string) (string, bool) {
+	sessions := herdrtranscript.KiroSessionsDir(herdrtranscript.KiroHome(t.o.Getenv("KIRO_HOME"), t.o.Home))
+	return herdrtranscript.KiroHistoryCopy(id, sessions, herdrtranscript.KiroCopiesDir())
+}
+
 // Prepare is prepareTranscript: brings the local copy of a remote pane's
 // transcript up to date; for this machine's OpenCode or Grok session, its
 // copy.
@@ -146,6 +151,9 @@ func (t *PaneTranscripts) Prepare(paneID string) {
 		}
 		if s.agent == "grok" && s.kind == "id" && s.value != "" {
 			t.grokCopy(s.value)
+		}
+		if s.agent == "kiro" && s.kind == "id" && s.value != "" {
+			t.kiroCopy(s.value)
 		}
 		return
 	}
@@ -241,6 +249,9 @@ func (t *PaneTranscripts) For(paneID string) PaneTranscript {
 	case "grok":
 		file, _ := t.grokCopy(s.value)
 		return found(file, "grok")
+	case "kiro":
+		file, _ := t.kiroCopy(s.value)
+		return found(file, herdrtranscript.Kiro)
 	case "codex":
 		homes := herdrtranscript.CodexHomes(home, home, t.o.Getenv("CODEX_HOME"), herdrtranscript.SeenCodexHomes())
 		return found(herdrtranscript.FindCodexTranscript(s.value, homes), herdrtranscript.Codex)
@@ -291,6 +302,9 @@ func (t *PaneTranscripts) ForSession(agent, session, cwd string) PaneTranscript 
 	case "grok":
 		file, _ := t.grokCopy(session)
 		return found(file, "grok")
+	case "kiro":
+		file, _ := t.kiroCopy(session)
+		return found(file, herdrtranscript.Kiro)
 	case "codex":
 		var homes []string
 		if t.o.CodexHomes != nil {

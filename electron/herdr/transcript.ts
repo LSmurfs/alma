@@ -114,9 +114,9 @@ export class HerdrTranscript {
          * Whose session file this is: Claude Code's, pi's, Codex's or
          * Antigravity's (agy). An OpenCode session is a copy in Claude
          * Code's lines (opencode-history.ts), read as Claude Code's; so is
-         * a Grok Build session (grok-history.ts).
+         * a Grok Build session (grok-history.ts) and a Kiro CLI one (kiro-history.ts).
          */
-        readonly format: 'claude' | 'pi' | 'codex' | 'agy' | 'opencode' | 'grok' = 'claude'
+        readonly format: 'claude' | 'pi' | 'codex' | 'agy' | 'opencode' | 'grok' | 'kiro' = 'claude'
     ) {}
 
     /** At least `want` items (when the file has them) from the lines ending at or before `end`; `end < 0` means the end of the file. */
@@ -323,7 +323,7 @@ export class HerdrTranscript {
         if (this.format === 'claude') return readAgentSettings(buf);
         // What agy runs on now is in its process's log; the transcript says what the latest turn ran on.
         if (this.format === 'agy') return withAgyLive(readAgySettings(buf), agyLiveSettings(this.path));
-        if (this.format === 'opencode' || this.format === 'grok') {
+        if (this.format === 'opencode' || this.format === 'grok' || this.format === 'kiro') {
             const out = readAgentSettings(buf);
             if (out.cwd) out.gitBranch = gitBranchOf(out.cwd) ?? out.gitBranch;
             return out;

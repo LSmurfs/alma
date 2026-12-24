@@ -40,12 +40,14 @@ const (
 	// Claude Code's; only their settings take the branch from the folder.
 	OpenCode = "opencode"
 	Grok     = "grok"
+	// Kiro is the copy of a Kiro CLI session (kirohistory.go), read the same way.
+	Kiro = "kiro"
 )
 
 // Transcript is HerdrTranscript: one session file.
 type Transcript struct {
 	Path string
-	// Format is Claude, Pi, Codex, Agy, OpenCode or Grok; "" is Claude.
+	// Format is Claude, Pi, Codex, Agy, OpenCode, Grok or Kiro; "" is Claude.
 	Format string
 	// Sidechain: a subagent's own file, where every line is a sidechain line.
 	Sidechain bool
@@ -460,7 +462,7 @@ func (t *Transcript) PendingQueue() (q []QueuedMessage, err error) {
 func (t *Transcript) AgentSettings() (s *Settings, err error) {
 	defer guard(&err)
 	f := t.format()
-	if f != Claude && f != Pi && f != Codex && f != OpenCode && f != Grok && f != Agy {
+	if f != Claude && f != Pi && f != Codex && f != OpenCode && f != Grok && f != Kiro && f != Agy {
 		return &Settings{}, nil
 	}
 	buf, err := t.tail(settingsTail)
@@ -474,7 +476,7 @@ func (t *Transcript) AgentSettings() (s *Settings, err error) {
 	if f == Agy {
 		return withAgyLive(readAgySettings(buf), AgyLiveSettings(t.Path)), nil
 	}
-	if f == OpenCode || f == Grok {
+	if f == OpenCode || f == Grok || f == Kiro {
 		s = readAgentSettings(buf)
 	} else if head, err := t.head(); err != nil {
 		return nil, err

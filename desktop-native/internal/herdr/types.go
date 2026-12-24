@@ -439,7 +439,7 @@ func TabDisplayName(t Tab) string {
 
 // PaneHasChat is whether the pane can be shown as a chat rather than a screen.
 func PaneHasChat(p Pane) bool {
-	return ((p.SessionAgent == "claude" || p.SessionAgent == "codex" || p.SessionAgent == "agy" || p.SessionAgent == "opencode" || p.SessionAgent == "grok") && p.SessionKind == "id") ||
+	return ((p.SessionAgent == "claude" || p.SessionAgent == "codex" || p.SessionAgent == "agy" || p.SessionAgent == "opencode" || p.SessionAgent == "grok" || p.SessionAgent == "kiro") && p.SessionKind == "id") ||
 		(p.SessionAgent == "pi" && p.SessionKind != "")
 }
 
@@ -460,9 +460,10 @@ func PaneOpensAsChat(p Pane) bool {
 // OpenCode's is in its own database (electron/herdr/opencode-history.ts),
 // where a new tab has no session until its first message, so it opened as
 // a terminal and stayed one (Discord: treeMan); Grok Build's is its
-// chat_history.jsonl (electron/herdr/grok-history.ts, Discord: KazeM).
+// chat_history.jsonl (electron/herdr/grok-history.ts, Discord: KazeM);
+// Kiro CLI's its messages.jsonl (server-go herdrtranscript/kirohistory.go).
 func AgentHasChat(agent string) bool {
-	return agent == "claude" || agent == "codex" || agent == "pi" || agent == "omp" || agent == "agy" || agent == "opencode" || agent == "grok"
+	return agent == "claude" || agent == "codex" || agent == "pi" || agent == "omp" || agent == "agy" || agent == "opencode" || agent == "grok" || agent == "kiro"
 }
 
 // PaneCanRestart is whether the computer can quit the agent and reopen it
@@ -472,7 +473,7 @@ func PaneCanRestart(p Pane) bool {
 		a := p.Disconnected.Agent
 		return a == "claude" || a == "codex" || a == "pi" || a == "omp"
 	}
-	return PaneHasChat(p) && p.Agent != "" && p.Agent != "agy" && p.Agent != "opencode" && p.Agent != "grok"
+	return PaneHasChat(p) && p.Agent != "" && p.Agent != "agy" && p.Agent != "opencode" && p.Agent != "grok" && p.Agent != "kiro"
 }
 
 // Per-pane permission tiers for interactive coding agents.

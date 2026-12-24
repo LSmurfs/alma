@@ -38,6 +38,16 @@ class AgyPaneTest {
         assertEquals("Grok", grok.agentName)
     }
 
+    /** Kiro CLI opens as a chat read from its own messages.jsonl; its slash commands go to its terminal. */
+    @Test fun kiroOpensAsAChat() {
+        assertTrue(pane(""","agent":"kiro"""").opensInChat)
+        val named = pane(""","agent":"kiro","agent_session":{"agent":"kiro","kind":"id","value":"sess_5c93621a-b48c-4ed0-9d5a-1ba11be3d3c0"}""")
+        assertTrue(named.hasChat)
+        assertFalse(named.canRestart)
+        assertEquals("Kiro", named.agentName)
+        assertTrue(named.commandShowsOnScreen("/model"))
+    }
+
     @Test fun agyOpensAsAChat() {
         assertTrue(pane(""","agent":"agy"""").opensInChat)
         val named = pane(""","agent":"agy","agent_session":{"agent":"agy","kind":"id","value":"7b4b53b1-0bb4-4391-b86e-680cea68e587"}""")

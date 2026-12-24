@@ -352,7 +352,7 @@ struct HerdrPane: Identifiable, Hashable, Sendable {
 
     /// Whether the pane can be shown as a chat rather than a screen.
     var hasChat: Bool {
-        ((sessionAgent == "claude" || sessionAgent == "codex" || sessionAgent == "agy" || sessionAgent == "opencode" || sessionAgent == "grok") && sessionKind == "id") || (sessionAgent == "pi" && sessionKind != nil)
+        ((sessionAgent == "claude" || sessionAgent == "codex" || sessionAgent == "agy" || sessionAgent == "opencode" || sessionAgent == "grok" || sessionAgent == "kiro") && sessionKind == "id") || (sessionAgent == "pi" && sessionKind != nil)
     }
 
     /// Whether the pane opens as a chat: one with a session, or a new one
@@ -360,14 +360,14 @@ struct HerdrPane: Identifiable, Hashable, Sendable {
     /// first message, so its new tab starts with an empty chat to write in.
     /// omp (oh-my-pi) keeps pi's session files, and the Mac reads it as pi.
     var opensInChat: Bool {
-        hasChat || agent == "claude" || agent == "codex" || agent == "pi" || agent == "omp" || agent == "agy" || agent == "opencode" || agent == "grok"
+        hasChat || agent == "claude" || agent == "codex" || agent == "pi" || agent == "omp" || agent == "agy" || agent == "opencode" || agent == "grok" || agent == "kiro"
     }
 
     /// Whether a message is a slash command the chat can't follow: pi,
     /// Codex and agy keep their commands out of the session, and most open a
     /// picker on the terminal. A message that starts with a path isn't one.
     func commandShowsOnScreen(_ message: String) -> Bool {
-        guard agent == "pi" || agent == "omp" || agent == "codex" || agent == "agy" || agent == "opencode" || agent == "grok" else { return false }
+        guard agent == "pi" || agent == "omp" || agent == "codex" || agent == "agy" || agent == "opencode" || agent == "grok" || agent == "kiro" else { return false }
         let m = message.drop { $0.isWhitespace }
         return m.firstMatch(of: /^\/[A-Za-z][\w:.\-]*(\s|$)/) != nil
     }
@@ -396,7 +396,7 @@ struct HerdrPane: Identifiable, Hashable, Sendable {
 
     /// Whether the Mac can quit the agent and open its session again (agy
     /// has no resume the Mac can run).
-    var canRestart: Bool { hasChat && agent != nil && agent != "agy" && agent != "opencode" && agent != "grok" }
+    var canRestart: Bool { hasChat && agent != nil && agent != "agy" && agent != "opencode" && agent != "grok" && agent != "kiro" }
 
     /// Agents with an interactive per-pane permission tier (ask vs bypass).
     static let permissionModeAgents: Set<String> = [

@@ -1020,6 +1020,17 @@ final class HerdrPaneChatTests: XCTestCase {
         XCTAssertEqual(pane(#","agent":"grok""#)?.opensInChat, true)
         XCTAssertEqual(pane(#","agent":"grok""#)?.agentName, "Grok")
     }
+
+    /// Kiro CLI opens as a chat read from its own messages.jsonl; its slash
+    /// commands go to its terminal, and the Mac can't restart it.
+    func testKiroOpensAsAChat() {
+        XCTAssertEqual(pane(#","agent":"kiro""#)?.opensInChat, true)
+        let named = pane(#","agent":"kiro","agent_session":{"agent":"kiro","kind":"id","value":"sess_5c93621a-b48c-4ed0-9d5a-1ba11be3d3c0"}"#)
+        XCTAssertEqual(named?.hasChat, true)
+        XCTAssertEqual(named?.canRestart, false)
+        XCTAssertEqual(named?.agentName, "Kiro")
+        XCTAssertEqual(named?.commandShowsOnScreen("/model"), true)
+    }
 }
 
 /// agy prints a refused turn only on its screen; the chat reads it there.

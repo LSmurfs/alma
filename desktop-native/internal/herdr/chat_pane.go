@@ -46,7 +46,7 @@ func (p ChatPane) IsSnoozed(nowMs int64) bool {
 
 // HasChat is paneHasChat.
 func (p ChatPane) HasChat() bool {
-	return ((p.SessionAgent == "claude" || p.SessionAgent == "codex" || p.SessionAgent == "agy" || p.SessionAgent == "opencode" || p.SessionAgent == "grok") && p.SessionKind == "id") || (p.SessionAgent == "pi" && p.SessionKind != "")
+	return ((p.SessionAgent == "claude" || p.SessionAgent == "codex" || p.SessionAgent == "agy" || p.SessionAgent == "opencode" || p.SessionAgent == "grok" || p.SessionAgent == "kiro") && p.SessionKind == "id") || (p.SessionAgent == "pi" && p.SessionKind != "")
 }
 
 // OpensAsChat is paneOpensAsChat.
@@ -61,7 +61,7 @@ func (p ChatPane) CanRestart() bool {
 		a := p.Disconnected.Agent
 		return a == "claude" || a == "codex" || a == "pi" || a == "omp"
 	}
-	return p.HasChat() && p.Agent != "" && p.Agent != "agy" && p.Agent != "opencode" && p.Agent != "grok"
+	return p.HasChat() && p.Agent != "" && p.Agent != "agy" && p.Agent != "opencode" && p.Agent != "grok" && p.Agent != "kiro"
 }
 
 // CanSetPermission reports whether the chat supports switching ask/bypass mode.
@@ -172,7 +172,7 @@ func (p ChatPane) CommandShowsOnScreen(message string) bool {
 	// Whose agent it is, as the "/" list reads it: herdr may not name the
 	// process (Windows), while the session still says codex (Discord: sukkk).
 	switch SlashAgent(p.Agent, p.SessionAgent) {
-	case "pi", "omp", "codex", "agy", "opencode", "grok":
+	case "pi", "omp", "codex", "agy", "opencode", "grok", "kiro":
 		return reShowsOnScreen.MatchString(strings.TrimLeftFunc(message, unicode.IsSpace))
 	}
 	return false

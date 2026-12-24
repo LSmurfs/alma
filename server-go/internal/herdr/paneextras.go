@@ -53,6 +53,10 @@ type PaneExtras struct {
 	GrokSession       func(cwd string, since float64) string
 	GrokResolve       func(paneID, cwd string, since float64) string
 	RemoteGrokSession func(paneID, cwd string, since float64) string
+	// KiroSince and KiroSession are GrokSince and GrokSession for Kiro CLI
+	// (kirohistory.go), which tells herdr no session either.
+	KiroSince         func(paneID string, agent any) float64
+	KiroSession       func(cwd string, since float64) string
 	SharedFolderAgent func(paneID, agent, cwd string) bool
 	// TurnTitle is paneTurns.get (session nil for none); SessionTitle is
 	// sessionTitle (the agent's own session name from disk for omp/pi/agy,
@@ -211,6 +215,18 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 			grok = x.RemoteGrokSession(id, folder(), grokSince)
 		}
 	}
+	// Every pane is told to the fence, so one whose Kiro quit starts afresh.
+	var kiroSince float64
+	if x.KiroSince != nil {
+		kiroSince = x.KiroSince(id, agent)
+	}
+	kiro := ""
+	if agentStr == "kiro" && x.KiroSession != nil && !remote() && !jsonx.Truthy(value()) {
+		// shortcut: two Kiro panes in one folder get no session (no claims as Grok's); port resolveGrokSession if that is common.
+		if f := folder(); x.SharedFolderAgent == nil || !x.SharedFolderAgent(id, "kiro", f) {
+			kiro = x.KiroSession(f, kiroSince)
+		}
+	}
 	session := value()
 	if agy != "" {
 		session = agy
@@ -307,7 +323,7 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 	if x.PermissionMode != nil {
 		permMode = ParseObservedPermissionMode(x.PermissionMode(id, p))
 	}
-	if title == "" && !asks && !runs && !agyIdle && !staleBlocked && heldSession == nil && kind == "" && agy == "" && omp == nil && oc == "" && grok == "" && !hasTitleOverride && overlay == nil && !hasActive && machineID == "" && usageLimit == nil && disconnected == nil && schedResume == nil && schedSend == nil && permMode == "" {
+	if title == "" && !asks && !runs && !agyIdle && !staleBlocked && heldSession == nil && kind == "" && agy == "" && omp == nil && oc == "" && grok == "" && kiro == "" && !hasTitleOverride && overlay == nil && !hasActive && machineID == "" && usageLimit == nil && disconnected == nil && schedResume == nil && schedSend == nil && permMode == "" {
 		return nil
 	}
 	// The overlay is this call's own: pane was merged from a copy of it.
@@ -357,6 +373,9 @@ func (x *PaneExtras) Extras(id string, raw *jsonx.Object) *jsonx.Object {
 	}
 	if grok != "" {
 		out.Set("agent_session", obj("agent", "grok", "kind", "id", "value", grok))
+	}
+	if kiro != "" {
+		out.Set("agent_session", obj("agent", "kiro", "kind", "id", "value", kiro))
 	}
 	if disconnected != nil {
 		out.Delete("sleeping")

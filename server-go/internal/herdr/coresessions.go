@@ -10,6 +10,7 @@ package herdr
 import (
 	"context"
 	"math"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -313,7 +314,34 @@ func (s *CoreSessions) sessionOf(t *jsonx.Object, agent string) *jsonx.Object {
 	if agent == "claude" {
 		return s.d.Claude.ClaudeSessionOf(t)
 	}
+	if agent == "kiro" && machine == "" {
+		if id := s.kiroSessionOf(t); id != "" {
+			return agentSession("kiro", "id", id)
+		}
+	}
 	return LabelledSession(t, agent)
+}
+
+// kiroDepth is how far below what a terminal runs Kiro's agent server is:
+// kiro-cli starts its runtime, which starts the server that locks the session.
+const kiroDepth = 4
+
+// kiroSessionOf is the session a Kiro CLI in t runs, "" when unsure: the one
+// whose lock names a process below it, else the one its command line
+// resumes. The lock comes first: `/chat new` and `/chat load` move a resumed
+// Kiro to another session, and its lock with it. Kiro tells herdr nothing;
+// without these its chat is the one its folder was last written to
+// (PaneExtras.KiroSession).
+func (s *CoreSessions) kiroSessionOf(t *jsonx.Object) string {
+	if root := pidOrFg(t); root != 0 && s.d.Claude != nil {
+		sessions := herdrtranscript.KiroSessionsDir(herdrtranscript.KiroHome(os.Getenv("KIRO_HOME"), s.d.Home))
+		if id := herdrtranscript.KiroSessionLockedBy(cwdOf(t), sessions, s.d.Claude.Under(root, kiroDepth), s.d.Windows); id != "" {
+			return id
+		}
+		// The server may have started after the last process list: ask again (at most every few seconds).
+		s.d.Claude.RefreshProcesses(false)
+	}
+	return herdrtranscript.KiroResumeID(fgArgv(t))
 }
 
 func (s *CoreSessions) piPidSession(t *jsonx.Object, pid float64) *herdrtranscript.PiPidSession {

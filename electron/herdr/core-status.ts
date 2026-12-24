@@ -225,7 +225,27 @@ export function transcriptBusy(turn: Turn | null, writtenAt: number, now: number
     return !!turn && turn.state === 'working' && !turn.toolPending && now - writtenAt < 10 * 60_000;
 }
 
-export const TURN_READERS: Record<string, (lines: string[]) => Turn | null> = { claude: claudeTurn, codex: codexTurn, pi: piTurn, omp: piTurn };
+/**
+ * Kiro CLI, from its session's messages.jsonl: turn_start and turn_end
+ * bracket each turn; a tool approval not yet resolved may wait on the
+ * person, which the screen tells.
+ */
+export function kiroTurn(lines: string[]): Turn | null {
+    let resolved = false;
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const type = ((parse(lines[i])?.payload ?? {}) as { type?: string }).type ?? '';
+        if (type === 'turn_end') return { state: 'done', toolPending: false };
+        if (type === 'interaction_resolved') resolved = true;
+        else if (type === 'pending_interaction') {
+            if (!resolved) return { state: 'working', toolPending: true };
+            resolved = false;
+        } else if (type === 'turn_start' || type === 'user' || type === 'assistant' || type === 'tool_call' || type === 'tool_result')
+            return { state: 'working', toolPending: false };
+    }
+    return null;
+}
+
+export const TURN_READERS: Record<string, (lines: string[]) => Turn | null> = { claude: claudeTurn, codex: codexTurn, pi: piTurn, omp: piTurn, kiro: kiroTurn };
 
 /** The last whole lines of a file, from its final `bytes`. */
 export function tailLines(file: string, bytes = 256 * 1024): string[] {
